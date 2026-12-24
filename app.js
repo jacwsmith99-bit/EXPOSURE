@@ -205,7 +205,11 @@ function info() {
   const g = game
   $('#status').textContent = g.camera
     ? (g.cool > 0 ? 'MOVING / -10%' : 'STEADY') + (g.flash ? ' / FLASH' : '')
-    : compass[g.dir] + ' / ' + g.here.name + (g.key ? ' +KEY' : '')
+    : compass[g.dir] +
+      ' / ' +
+      (g.here.inside ? ['B1', '1F', '2F'][g.here.level + 1] + ' ' : '') +
+      g.here.name +
+      (g.key ? ' +KEY' : '')
   let stats =
     pad(g.photos.length) +
     '/' +
@@ -224,7 +228,14 @@ function refresh() {
   const side = (k, txt) =>
     btn(
       k === 1 ? 'right' : 'left',
-      txt + (n.links[(g.dir + k + 4) % 4] ? ' +' : ''),
+      txt +
+        (n.links[(g.dir + k + 4) % 4]?.stairs
+          ? n.links[(g.dir + k + 4) % 4].stairs > 0
+            ? ' UP'
+            : ' DN'
+          : n.links[(g.dir + k + 4) % 4]
+            ? ' +'
+            : ''),
     )
   $('#reticle').hidden = !g.camera
   info()
@@ -240,7 +251,7 @@ function refresh() {
   else {
     tools += toggle('quiet', 'Quiet', g.quiet)
     if (n.hide) tools += btn('hide', 'Hide')
-    if (door?.open && (n.inside || door.to.inside))
+    if (door?.open && !door.stairs && (n.inside || door.to.inside))
       tools += btn('close', 'Close')
     if (n.inside) tools += toggle('lamp', 'Lamp', n.lit)
   }
@@ -262,7 +273,8 @@ function guide() {
   panel(
     'guide',
     'Field notes',
-    '<p><b>Look around.</b> Tap the middle of the scene to move, open or examine. Tap either edge to turn. A + beside Left or Right means a way through. Turn 180 to face behind you.</p>' +
+    '<p><b>Look around.</b> Tap the middle of the scene to move, open or examine. Tap either edge to turn. A + beside Left or Right marks an exit. UP and DN mark stairs. Turn 180 to face behind you.</p>' +
+      '<p><b>Three levels.</b> From the foyer go north to the stair hall, then east to climb. The locked cellar is north of the back hall. The spare key is in the study.</p>' +
       '<p><b>Collect proof.</b> Check the walls of side rooms for desks, IDs and black bars. Face a subject, examine it for a close-up, then raise Camera and shoot when steady. Light helps. Flash gives the clearest shot and draws attention from farther away.</p>' +
       '<p><b>Stay alive.</b> Listen at doors. Quiet slows your steps. Break line of sight before hiding. Photos keeps time running. Pause with II.</p>' +
       '<p><b>Return south.</b> From the foyer go south to the road. Escape there. Aim for 45 / 60 / 80 points by difficulty. Only the best shot of each subject counts.</p>' +
@@ -501,7 +513,14 @@ function control(a) {
         setTimeout(() => screen.classList.remove('cut'), 85)
       }
       if (g.here.name === 'Foyer' && g.dir === 0)
-        msg('Check the side rooms. The road is south.', 4)
+        msg('Study east. Stair hall north. Road south.', 4)
+      if (g.here.name === 'Stair hall')
+        msg('Stairs up to the east. Back hall to the north.')
+      if (g.here.name === 'Back hall')
+        msg('The cellar door is on the north wall.')
+      if (g.here.name === 'Landing')
+        msg('Upper floor. Stairs down to the west.')
+      if (g.here.name === 'Cellar') msg('Basement. Stairs up to the south.')
       if (g.here.stage === 0) msg('Face south to escape.')
       if (g.here.name === 'Fence gap')
         msg('Turn north for the yard or follow the side path back.')

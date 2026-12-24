@@ -1,4 +1,5 @@
 import { random } from './art.js'
+import { planRoom } from './rooms.js'
 
 const subjects = [
   ['A watch stopped at 03:16', 5],
@@ -21,12 +22,12 @@ const clues = [
   'The last row has a date, but no name yet.',
 ]
 const styles = [
-  ['Hunting lodge', 4, 'Gun room', 'Mudroom', 'Den'],
-  ['Farmhouse', 5, 'Pantry', 'Dairy', 'Loft'],
-  ['Warehouse', 6, 'Loading bay', 'Packing room', 'Stockroom'],
-  ['Woodland estate', 7, 'Library', 'Study', 'Guest room'],
-  ['Mill', 5, 'Machine room', 'Workshop', 'Office'],
-  ['Bunker', 6, 'Generator', 'Ward', 'Store'],
+  ['Hunting lodge', 'Gun room', 'Trophy room', 'Game store'],
+  ['Farmhouse', 'Breakfast room', 'Sewing room', 'Root cellar'],
+  ['Caretaker house', 'Office', 'Box room', 'Tool room'],
+  ['Woodland estate', 'Parlor', 'Reading room', 'Wine cellar'],
+  ['Mill house', 'Den', 'Darkroom', 'Machine room'],
+  ['Safe house', 'Radio room', 'Archive', 'Generator'],
 ]
 const opposite = (d) => (d + 2) % 4
 const edges = (n) => n.links.filter(Boolean)
@@ -48,7 +49,7 @@ function build(seed) {
     pick = (a) => a[Math.floor(roll() * a.length)]
   const rooms = [],
     style = Math.floor(roll() * styles.length),
-    [site, len, ...pool] = styles[style]
+    [site, ...special] = styles[style]
   function node(name, stage = -1) {
     const n = {
       name,
@@ -96,86 +97,144 @@ function build(seed) {
     'Front steps',
   ].map(node)
   for (let i = 1; i < trail.length; i++) join(trail[i - 1], 0, trail[i])
-  let hall = []
-  for (let j = 0; j < len; j++) {
-    const n = node(
-      j === 0 ? 'Foyer' : j === len - 1 ? 'Back hall' : 'Hall ' + j,
-    )
-    join(j ? hall[j - 1] : trail.at(-1), 0, n, j > 0)
-    hall.push(n)
-  }
-  pool.push(
-    'Bedroom',
-    'Kitchen',
-    'Laundry',
-    'Living room',
-    'Bathroom',
-    'Closet',
-    'Office',
-    'Storage',
-  )
-  // A spine and two variable-depth wings. Neighbouring side rooms may share a door.
-  let sides = [],
-    keyRoom
-  for (const side of [1, 3]) {
-    let previous = null
-    for (let j = 0; j < len; j++) {
-      const n = node(j === 0 ? (side === 1 ? 'Study' : 'Kitchen') : pick(pool))
-      join(hall[j], side, n, roll() < 0.33)
-      if (j === 0 && side === 1) keyRoom = n
-      if (previous && edges(previous).length < 3 && roll() < 0.48)
-        join(previous, 0, n, false)
-      previous = n
-      sides.push(n)
-      n.hide = j % 2 === 0 || roll() < 0.38
-      if (roll() < 0.42 && j !== 0) {
-        let annex = node(pick(pool))
-        join(n, side, annex, false)
-        sides.push(annex)
-        annex.hide = roll() < 0.44
-      }
+  // A stair connects two landings at the same plan coordinates on different
+  // levels. Ordinary doors step to the adjoining square on this floor.
+  const add = (a, d, name, open = roll() < 0.34, delta = 0, lock = false) => {
+    const n = node(name)
+    n.level = a.level + delta
+    n.x = a.x + (delta ? 0 : [0, 1, 0, -1][d])
+    n.y = a.y + (delta ? 0 : [1, 0, -1, 0][d])
+    join(a, d, n, open, lock)
+    if (delta) {
+      a.links[d].stairs = delta
+      n.links[opposite(d)].stairs = -delta
     }
+    return n
   }
-  // A side trail loops around the fence to the kitchen or study entrance.
-  // The fork varies per seed. South always leads back to the road from the spine.
-  const forkRoll = random(seed + 'trail'),
-    side = forkRoll() < 0.5 ? 1 : 3,
-    fork = 1 + Math.floor(forkRoll() * 3)
-  const wing = hall[0].links[side].to
+  const foyer = node('Foyer')
+  Object.assign(foyer, { level: 0, x: 0, y: 0 })
+  join(trail.at(-1), 0, foyer, false)
+  const study = add(foyer, 1, 'Study', false),
+    kitchen = add(foyer, 3, 'Kitchen')
+  study.key = true
+  const stair = add(foyer, 0, 'Stair hall', true)
+  const dining = add(stair, 3, 'Dining room')
+  join(kitchen, 0, dining, false)
+  const long = roll() < 0.52
+  const middle = long ? add(stair, 0, 'Gallery', true) : stair
+  const rear = add(middle, 0, 'Back hall', true)
+  const living = add(long ? middle : rear, 3, 'Living room', true)
+  if (roll() < 0.67) join(dining, 0, living, true)
+  if (long) {
+    add(middle, 1, special[0])
+    const service = add(rear, 3, 'Mudroom')
+    if (roll() < 0.5) join(living, 0, service, false)
+  }
+  const laundry = add(rear, 1, 'Laundry')
+  const side = pick([1, 3]),
+    fork = pick([1, 2, 3])
+  if (side === 1 && roll() < 0.62) add(kitchen, 3, 'Pantry')
+  if (edges(living).length < 3 && roll() < 0.6) add(living, 3, 'Sunroom')
+  if (roll() < 0.53) add(study, 1, 'Library')
+  if (roll() < 0.51) add(laundry, 1, 'Garage')
   const bend = node('Fence gap', fork),
     yard = node('Side yard', 4)
   join(trail[fork], side, bend)
   join(bend, 0, yard)
-  join(yard, 0, wing, false)
-  const cellar = node('Cellar')
-  join(hall.at(-1), 0, cellar, false, true)
-  const back = node('Cold room')
-  join(cellar, 1, back, false)
-  keyRoom.key = true
+  join(yard, 0, side === 1 ? study : kitchen, false)
+
+  // Private rooms branch from an upper landing, with an optional en suite
+  // and a second short passage in larger houses.
+  const landing = add(stair, 1, 'Landing', true, 1)
+  const upper = add(landing, 0, 'Upper hall', true)
+  const bed = add(upper, pick([1, 3]), 'Main bedroom', false)
+  const bath = add(upper, bed.x === 1 ? 3 : 1, 'Bathroom')
+  const guest = add(landing, 2, 'Guest room', false)
+  if (roll() < 0.65) add(guest, pick([1, 3]), 'Closet')
+  if (roll() < 0.63) add(bed, 2, 'Dressing room')
+  if (long) {
+    const loft = add(upper, 0, 'Loft')
+    add(loft, pick([1, 3]), special[1])
+  } else add(upper, 0, special[1])
+
+  // The cellar is a second connected floor with a single locked entrance.
+  const cellar = add(rear, 0, 'Cellar', false, -1, true)
+  const cold = add(cellar, 1, 'Cold room', false)
+  const boiler = add(cellar, 3, 'Boiler room')
+  const lower = add(boiler, 2, 'Service hall', true)
+  const shop = add(lower, 1, 'Workshop')
+  if (roll() < 0.64) {
+    const stock = add(cold, 2, 'Stockroom')
+    join(shop, 1, stock, false)
+  }
+  if (roll() < 0.74) add(lower, 2, special[2])
+
+  const furnish = random(seed + '/furniture')
+  const occupied = new Set(
+    rooms.filter((n) => n.inside).map((n) => [n.level, n.x, n.y].join()),
+  )
+  const exposed = (n, d) =>
+    n.level >= 0 &&
+    !occupied.has(
+      [n.level, n.x + [0, 1, 0, -1][d], n.y + [1, 0, -1, 0][d]].join(),
+    )
+  const used = new Set()
   function place(n, id) {
-    let free = [0, 1, 2, 3].filter((d) => !n.links[d])
-    n.wall = free.includes(0) ? 0 : pick(free)
+    const free = [0, 1, 2, 3].filter((d) => !n.links[d])
+    if (!free.length) throw Error('No wall available in ' + n.name)
+    n.wall = pick(free)
+    used.add(n)
     if (id != null)
       n.e = { id, name: subjects[id][0], value: subjects[id][1], uid: n.index }
   }
-  // Keep a complete case possible even if the locked rooms are missed.
-  place(keyRoom)
+  place(study)
   place(cellar, 6)
-  place(back, 7)
-  let list = sides.filter((n) => n !== keyRoom)
-  const layout = [4, 2, 6, 5, 3, 1, 6, 0, 4, 2, 3, 1, 6, 0]
-  for (let id of layout) {
-    if (!list.length) break
-    let n = list.splice(Math.floor(roll() * list.length), 1)[0]
-    place(n, id)
+  place(cold, 7)
+  place(shop, 5)
+  const upstairs = pick([2, 4])
+  place(bed, upstairs)
+  place(guest, 6 - upstairs)
+  const papers = pick([1, 3])
+  place(dining, papers)
+  place(kitchen, 4 - papers)
+  place(living, 0)
+  place(bath, roll() < 0.5 ? 6 : 3)
+  const roomsWithSpace = rooms.filter(
+    (n) =>
+      n.inside &&
+      !used.has(n) &&
+      !n.name.includes('hall') &&
+      !['Gallery', 'Foyer', 'Landing'].includes(n.name) &&
+      edges(n).length < 4,
+  )
+  // Only a few of the remaining pieces carry clues. A credible house needs
+  // ordinary rooms too, and a complete case is possible without the cellar.
+  for (const id of [6, 4, 1, 2]) {
+    if (!roomsWithSpace.length) break
+    place(
+      roomsWithSpace.splice(Math.floor(roll() * roomsWithSpace.length), 1)[0],
+      id,
+    )
   }
-  for (let n of list) place(n)
+  for (const n of roomsWithSpace) place(n)
+  for (const n of rooms)
+    if (n.inside) {
+      n.hide =
+        n.wall >= 0 &&
+        (n === study ||
+          n === bed ||
+          n === guest ||
+          n === kitchen ||
+          furnish() < 0.33)
+      n.outside = [0, 1, 2, 3].map((d) => exposed(n, d))
+      n.plan = planRoom(n, style, random(seed + '/interior/' + n.index))
+    }
   return {
     rooms,
     style,
     site,
     here: trail[0],
-    man: pick(sides.slice(-3)),
+    man: pick([bed, guest, upper, laundry]),
     profile: Math.floor(roll() * 5),
   }
 }
@@ -184,6 +243,15 @@ export function validate(world) {
     accessible = 0
   for (const n of world.rooms) {
     if (!path(world.here, n, true)) return false
+    if (
+      n.inside &&
+      n.plan.walls.some(
+        (wall, d) =>
+          !wall.pieces[0].kind ||
+          (wall.pieces[0].kind === 'door') !== !!n.links[d],
+      )
+    )
+      return false
     if (n.key && !path(world.here, n)) return false
     if ((n.e || n.key) && (n.wall < 0 || n.links[n.wall])) return false
     if (n.e) {
@@ -267,7 +335,9 @@ export class Run {
     if (this.road) return 'Escape'
     if (this.door) {
       if (this.door.lock) return 'Unlock'
-      if (!this.door.open) return 'Open door'
+      if (!this.door.open) return this.door.stairs ? 'Cellar door' : 'Open door'
+      if (this.door.stairs)
+        return this.door.stairs > 0 ? 'Go upstairs' : 'Go downstairs'
       return this.door.to.seen
         ? this.door.to.name
         : this.door.to.name === 'Fence gap'
@@ -373,7 +443,10 @@ export class Run {
     )
     this.photos.push({
       time: this.time,
-      room: this.here.name,
+      room:
+        (this.here.inside
+          ? ['B1', '1F', '2F'][this.here.level + 1] + ' / '
+          : '') + this.here.name,
       quality,
       e: quality >= 40 ? e : null,
     })

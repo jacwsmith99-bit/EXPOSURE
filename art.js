@@ -1,3 +1,4 @@
+import { interior } from './room-art.js'
 // A cell is a glyph and its reflected light. All scene geometry goes through this buffer.
 export function random(seed) {
   let v = 2166136261
@@ -436,292 +437,6 @@ function evidence(e, x, y) {
   ][e.id]
   stamp(x - Math.floor(art[0].length / 2), y - art.length, art, 249)
 }
-function furniture(n, x, y, a, b) {
-  let width = Math.max(35, Math.floor(a * 0.86)),
-    X = x - Math.floor(width / 2)
-  if (n.name === 'Bedroom' || n.name === 'Ward' || n.name === 'Guest room') {
-    box(X, y - b * 0.4, width, b * 0.4)
-    fill(X + 1, y - b * 0.4 + 1, width - 2, b * 0.4 - 1, '#;.|:', 112)
-    fill(X + 3, y - 4, width * 0.38, 4, '#%.:', 200)
-  } else if (n.name === 'Kitchen' || n.name === 'Laundry') {
-    box(X, y - b * 0.5, width, b * 0.4)
-    for (let i = 1; i < width - 6; i += 8)
-      box(X + i, y - b * 0.5 + 1, 7, b * 0.32, 112)
-  } else if (['Study', 'Office', 'Library', 'Den'].includes(n.name)) {
-    box(X + 1, y - b * 0.85, width - 2, b * 0.74, 168)
-    for (let j = 0; j < 3; j++) {
-      fill(
-        X + 2,
-        y - b * 0.85 + 1 + j * b * 0.23,
-        width - 4,
-        b * 0.2,
-        '|!I:/|',
-        128,
-      )
-      line(
-        X + 1,
-        y - b * 0.85 + j * b * 0.23,
-        X + width - 2,
-        y - b * 0.85 + j * b * 0.23,
-        '=',
-        191,
-      )
-    }
-  } else {
-    box(X + 1, y - b * 0.4, width - 2, b * 0.34, 103)
-    fill(X + 2, y - b * 0.4 + 1, width - 4, b * 0.34 - 2, '..: |', 70)
-    for (let j = 0; j < 5; j++)
-      stamp(
-        X + 3 + Math.floor(r() * (width - 10)),
-        y - 3,
-        [' __ ', '|::|', '|__|'],
-        103,
-      )
-  }
-  for (let k of [X + 1, X + width - 2]) line(k, y, k, y + b * 0.45, '||', 188)
-  fill(X, y, width, 2, '===--#', 220)
-  if (n.e) evidence(n.e, x, y)
-  else if (n.key) stamp(x - 4, y - 2, ['()___|_', '     | '], 251)
-  else
-    stamp(x - 7, y - 3, ['|  |    ____', '|::|   |   |)', '|__|   |___|'], 179)
-}
-function inside(g) {
-  const n = g.here,
-    face = g.dir,
-    d = n.links[face],
-    x = Math.floor(w / 2),
-    Y = Math.floor(h * 0.48)
-  let a = Math.floor(Math.min(w * 0.34, h * 0.84) / 2),
-    b = Math.floor(h * 0.28),
-    L = x - a,
-    R = x + a,
-    T = Y - b,
-    B = Y + b
-  // Side walls, floorboards and ceiling converge at a common vanishing point.
-  for (let j = 0; j < h; j++)
-    for (let i = 0; i < w; i++) {
-      let X = (i - x) / a,
-        V = (j - Y) / b
-      if (Math.abs(X) > Math.max(1, Math.abs(V)))
-        at(i, j, pick(n.skin ? ' |:..|' : ' --:. '), 42 + r() * 84)
-      else if (V > 1) at(i, j, pick('  .:--_'), 62 + r() * 67)
-      else if (V < -1) at(i, j, pick(' .  -'), 90)
-      else at(i, j, pick(n.skin ? '|.!  :' : ' .:-: '), 45 + r() * 70)
-    }
-  for (let i = -10; i <= 10; i++) {
-    for (let k of [-1, 1]) {
-      let dx = i * a * 0.25
-      let f = Math.max(1, Math.abs(dx / a))
-      line(
-        x + dx / f,
-        Y + (k * b) / f,
-        x + dx * 4,
-        Y + k * b * 4,
-        Math.abs(i) > 3 ? (i < 0 === k > 0 ? '/' : '\\') : '|.:',
-        i % 4 ? 97 : 188,
-      )
-    }
-  }
-  for (let i = 1; i < 3; i += i * 0.19)
-    line(x - a * i, Y + b * i, x + a * i, Y + b * i, '-.', 139)
-  for (let k of [-1, 1]) {
-    let X = x + k * a
-    line(X, T, X, B, '|', 168)
-    line(
-      X,
-      Y + b * 0.67,
-      X + k * w,
-      Y + b * 0.67 + (w * b * 0.67) / a,
-      '-=',
-      90,
-    )
-    let side = n.links[(face + k + 4) % 4]
-    let lo = a * 1.19,
-      hi = Math.min(w * 0.45, a * 2.25)
-    if (side) {
-      for (let j = Math.floor(lo); j <= hi; j++) {
-        fill(
-          x + k * j,
-          Y - (j / a) * b * 0.71,
-          1,
-          (j / a) * b * 1.71,
-          side.open ? ' ' : '| .:',
-          side.open ? 0 : 77,
-        )
-      }
-      for (let j of [lo, hi])
-        line(
-          x + k * j,
-          Y - (j / a) * b * 0.71,
-          x + k * j,
-          Y + (j / a) * b,
-          '|',
-          222,
-        )
-      line(
-        x + k * lo,
-        Y - (lo / a) * b * 0.71,
-        x + k * hi,
-        Y - (hi / a) * b * 0.71,
-        '-',
-        206,
-      )
-      if (!side.open) at(x + k * hi - k * 2, Y + b * 0.24, 'O', 224)
-    } else {
-      let sx = Math.round(x + k * a * 1.88)
-      box(sx - 7, Y - 9, 15, 10, 150)
-      fill(sx - 6, Y - 8, 13, 8, ';.%/ .*', 141)
-      if (n.hide && k === 1) {
-        box(sx - 9, Y - 11, 18, b + 16, 153)
-        fill(sx - 8, Y - 10, 16, b + 13, '|.|:', 76)
-        line(sx, Y - 10, sx, Y + b + 3, '|', 190)
-        stamp(sx - 1, Y + 3, ['o|o'])
-      }
-    }
-  }
-  line(L, T, R, T, '=', 135)
-  line(L, B, R, B, '=', 157)
-  // Foreground props anchor the viewpoint and make room families recognizable.
-  if (n.wall >= 0) {
-    const industrial = [
-      'Laundry',
-      'Workshop',
-      'Generator',
-      'Storage',
-      'Machine room',
-      'Store',
-      'Cellar',
-      'Cold room',
-    ].includes(n.name)
-    const left = Math.round(w * 0.04),
-      base = Math.round(h * 0.83)
-    if (industrial) {
-      for (let j of [1, 4, 7]) {
-        line(left + j, 0, left + j, base, '|', 137)
-        line(left + j + 1, 0, left + j + 1, base, '|', 74)
-        for (let y of [5, base - 7]) stamp(left + j - 1, y, ['[==]'], 151)
-      }
-      stamp(
-        left,
-        base - 3,
-        [
-          '.----------.',
-          '| || || || |',
-          '| || || || |',
-          '| || || || |',
-          '| || || || |',
-          '|__________|',
-        ],
-        172,
-      )
-    } else if (n.skin) {
-      let p = w - left - 13
-      stamp(
-        p,
-        base - 12,
-        [
-          '    ___   ',
-          '   /:::' + String.fromCharCode(92) + '  ',
-          '  /:::::' + String.fromCharCode(92) + ' ',
-          ' /_______' + String.fromCharCode(92),
-          '     |    ',
-          '     |    ',
-          '   __|__  ',
-          '==========',
-          '|--------|',
-          '|   oo   |',
-          '|--------|',
-          '|        |',
-          '|________|',
-        ],
-        131,
-      )
-    } else {
-      stamp(
-        left,
-        base - 9,
-        [
-          ' _________',
-          '| | | | | |',
-          '| | | | | |',
-          '| | | | | |',
-          '|_|_|_|_|_|',
-          '|_________|',
-          '| |     | |',
-          '| |     | |',
-          '|         |',
-        ],
-        155,
-      )
-    }
-  }
-  let D = Math.floor(Math.min(a * 0.53, b * 0.62)),
-    top = Y - Math.round(b * 0.65)
-  if (d) {
-    box(x - D - 1, top - 1, 2 * D + 3, B - top + 2, 220)
-    if (d.open) {
-      if (!d.to.inside) {
-        for (let i = -D + 1; i < D; i += 3)
-          pine(x + i, B - 2, b * (0.8 + r() * 0.9), 100)
-      } else {
-        for (let k of [-1, 1]) {
-          line(
-            x + k * D,
-            top,
-            x + k * D * 0.44,
-            Y - b * 0.32,
-            k < 0 ? '\\' : '/',
-            130,
-          )
-          line(
-            x + k * D,
-            B,
-            x + k * D * 0.44,
-            Y + b * 0.45,
-            k < 0 ? '/' : '\\',
-            140,
-          )
-          line(
-            x + k * D * 0.44,
-            Y - b * 0.32,
-            x + k * D * 0.44,
-            Y + b * 0.45,
-            '|',
-            122,
-          )
-        }
-        fill(x - 3, Y - b * 0.34, 7, 1, '=-', d.to.lit ? 226 : 74)
-        for (let i = 0; i < 4; i++)
-          line(
-            x - D * 0.46 - i,
-            Y + b * 0.46 + i,
-            x + D * 0.46 + i,
-            Y + b * 0.46 + i,
-            '-.',
-            116,
-          )
-      }
-    } else {
-      fill(x - D, top, D * 2 + 1, B - top, ' |:.!', 88)
-      for (let j of [top + 2, Y + 2])
-        box(x - D + 2, j, D * 2 - 3, b * 0.56, 135)
-      at(x + D - 1, Y + 2, 'O', 255)
-      if (d.lock) stamp(x - 3, Y - 3, ['[LOCK]'])
-    }
-  } else if (face === n.wall)
-    furniture(n, x, Y + Math.floor(b * 0.62), a * 2, b)
-  else if (n.hide) {
-    box(x - 13, T + 2, 27, 2 * b - 2)
-    for (let j of [-12, 1]) {
-      fill(x + j, T + 3, 12, 2 * b - 4, '|: .', 87)
-      for (let i = 0; i < 3; i++)
-        line(x + j + 2, T + 5 + i, x + j + 9, T + 5 + i, '-', 188)
-    }
-    stamp(x - 2, Y + 1, ['o | o'])
-  } else windowPane(x - 10, Y - 8, 20, 12, false)
-  line(x, T, x, T + 3, '|', 186)
-  fill(x - 5, T + 3, 11, 1, '=#', n.lit ? 280 : 94)
-}
 function figure(close) {
   let X = Math.floor(w / 2),
     Y = Math.floor(h * (close ? 0.18 : 0.425))
@@ -758,6 +473,7 @@ function figure(close) {
   )
 }
 export function draw(cv, g, options = {}, flash = false) {
+  if (!cv.clientWidth || !cv.clientHeight) return
   let portrait = cv.clientWidth < cv.clientHeight * 0.93,
     home = !g
   w = home
@@ -765,7 +481,9 @@ export function draw(cv, g, options = {}, flash = false) {
       ? 136
       : 244
     : portrait
-      ? 92
+      ? options.detail === 'Fine'
+        ? 116
+        : 92
       : options.detail === 'Fine'
         ? 204
         : 146
@@ -781,7 +499,7 @@ export function draw(cv, g, options = {}, flash = false) {
   light = new Float32Array(w * h)
   if (home || !g.here.inside) exterior(g, home, portrait)
   else if (g.focus) study(g)
-  else inside(g)
+  else interior(g, w, h, { at, evidence, stamp, random })
   if (!home && g.visible()) figure(g.here === g.man)
   const ctx = cv.getContext('2d', { alpha: false })
   cv.width = w * 7
