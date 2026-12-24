@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#060606" />
+    <title>EXPOSURE</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main id="screen">
+      <canvas id="scene" aria-label="First person ASCII scene"></canvas>
+      <div id="shade"></div>
+      <div id="grain"></div>
+      <div id="frame"><i></i><i></i><i></i><i></i></div>
+      <header><span id="status"></span><span id="power"></span></header>
+      <section id="home">
+        <h1><canvas id="logo" aria-label="EXPOSURE" role="img"></canvas></h1>
+        <div id="menu">
+          <button class="primary" data-a="new">
+            New investigation <b>&gt;</b>
+          </button>
+          <button data-a="archive">Archive</button>
+          <button data-a="guide">How to play</button>
+          <button data-a="settings">Settings</button>
+        </div>
+      </section>
+      <footer>
+        <span>F2.8 &nbsp; 1/60 &nbsp; ISO 1600</span
+        ><span>STBY &nbsp; [ 24 ]</span>
+      </footer>
+      <section id="play" hidden>
+        <div id="reticle"><i></i><i></i><i></i><i></i></div>
+        <div id="ambient"></div>
+        <div id="caption" role="status"></div>
+        <div id="dock"></div>
+      </section>
+      <div id="overlay" hidden><article></article></div>
+    </main>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
